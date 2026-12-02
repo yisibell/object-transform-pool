@@ -1,12 +1,15 @@
+import { Console } from "node:console";
 import { readFile } from "node:fs/promises";
 import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, URL } from "node:url";
+import { inspect, styleText } from "node:util";
 import awspublish from "gulp-awspublish";
 import gulp from "gulp";
 import rename from "gulp-rename";
 import minimist from "minimist";
 import { createTransformPool } from "object-transform-pool";
+import { getBorderCharacters, table } from "table";
 import s3Config from "./awspublish.config.cjs";
 
 const defaultReporterStates = ["create", "update", "put", "skip", "cache", "delete"];
@@ -17,7 +20,7 @@ const flags = separator === -1 ? argv : argv.slice(0, separator);
 const args = minimist(argv, {
   boolean: ["simulate"],
   default: { simulate: true },
-  string: ["region", "bucket", "access-key-id", "secret-access-key"],
+  string: ["region", "bucket", "concurrency", "access-key-id", "secret-access-key"],
   alias: {
     "access-key-id": "accessKeyId",
     "secret-access-key": "secretAccessKey",
@@ -30,9 +33,47 @@ const config = {
   accessKeyId: args["access-key-id"] ?? s3Config.accessKeyId,
   secretAccessKey: args["secret-access-key"] ?? s3Config.secretAccessKey,
 };
-await upload(config, args.simulate || !flags.includes("--no-simulate"));
+const simulate = args.simulate || !flags.includes("--no-simulate");
+const concurrency =
+  args.concurrency === undefined ? (config.concurrency ?? 2) : Number(args.concurrency);
+const startedAt = Date.now();
+const progress = {
+  destination: config.bucket ? `s3://${config.bucket}/` : "unknown",
+  files: 0,
+};
 
-async function upload(config, simulate) {
+function printUploadResult({ success, error }) {
+  const mode = simulate ? "Simulation" : "Upload";
+  const status = success ? "complete" : "failed";
+  const stream = success ? process.stdout : process.stderr;
+  const logger = success ? console : new Console({ stdout: stream });
+  const title = simulate ? "Amazon S3 Upload Summary (Simulation)" : "Amazon S3 Upload Summary";
+  const heading = styleText(success ? "cyan" : "red", `── ${title} ──`, { stream });
+  logger.log(`\n${styleText("bold", heading, { stream })}`);
+  const summary = {
+    Status: `${mode} ${status}`,
+    Destination: progress.destination,
+    Region: config.region || "unknown",
+    Concurrency: concurrency,
+    "Files processed": progress.files,
+    "Duration (s)": (Date.now() - startedAt) / 1000,
+  };
+  const values = Object.values(summary).map((value) => {
+    const color = typeof value === "number" ? "yellow" : "green";
+    return styleText(color, inspect(value), { stream });
+  });
+  const resultTable = table([Object.keys(summary), values], {
+    border: getBorderCharacters("norc"),
+  });
+  logger.log(resultTable.trimEnd());
+
+  if (!success) logger.error(error);
+}
+
+async function upload(config, { simulate, concurrency, progress }) {
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new RangeError("Concurrency must be a positive integer. Set it with --concurrency.");
+  }
   if (!config.region) {
     throw new Error("S3 region is required.");
   }
@@ -45,6 +86,8 @@ async function upload(config, simulate) {
   if (typeof version !== "string" || !version.trim()) {
     throw new Error(`Version file does not contain a valid version: ${versionFile.pathname}`);
   }
+  const prefix = `${config.keyPrefix ?? "nuxt/pc"}/${version}`;
+  progress.destination = `s3://${config.bucket}/${prefix}/`;
 
   const credentials =
     config.accessKeyId && config.secretAccessKey
@@ -62,7 +105,6 @@ async function upload(config, simulate) {
   };
   const options = { force: true, ...config.publish?.options, simulate };
   const cwd = fileURLToPath(new URL("./fixtures/", import.meta.url));
-  const prefix = `${config.keyPrefix ?? "nuxt/pc"}/${version}`;
   const reporters =
     config.reporter === false
       ? []
@@ -78,17 +120,23 @@ async function upload(config, simulate) {
       file.dirname = `${prefix}/${file.dirname}`;
     }),
     createTransformPool(() => publisher.publish(headers, options), {
-      concurrency: config.concurrency ?? 2,
+      concurrency,
     }),
     ...reporters,
     new Writable({
       objectMode: true,
       write(_file, _encoding, callback) {
+        progress.files++;
         callback();
       },
     }),
   );
+}
 
-  const status = simulate ? "Simulation complete" : "Upload complete";
-  console.log(`${status}: s3://${config.bucket}/${prefix}/`);
+try {
+  await upload(config, { simulate, concurrency, progress });
+  printUploadResult({ success: true });
+} catch (error) {
+  printUploadResult({ success: false, error });
+  process.exitCode = 1;
 }

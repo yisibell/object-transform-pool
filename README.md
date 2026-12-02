@@ -120,6 +120,7 @@ CLI flags override values from the playground configuration.
 | --- | --- | --- |
 | `--region` | `S3_REGION` | S3 region. Defaults to `us-east-1`. |
 | `--bucket` | `S3_BUCKET` | Destination bucket. |
+| `--concurrency` | — | Maximum number of concurrent uploads. Must be a positive integer. Defaults to `2`. |
 | `--access-key-id` | `S3_ACCESS_KEY_ID` | Explicit AWS access key ID. |
 | `--secret-access-key` | `S3_SECRET_ACCESS_KEY` | Explicit AWS secret access key. |
 | `--no-simulate` | — | Enables real uploads. |

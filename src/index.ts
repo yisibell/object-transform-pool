@@ -33,6 +33,10 @@ export function createTransformPool(
   const pool = transform({ parallel: concurrency }, async (input: object) => {
     // A worker returns to the idle pool only after its current write completes.
     let worker = idle.pop();
+    while (worker?.destroyed) {
+      workers.delete(worker);
+      worker = idle.pop();
+    }
     if (!worker) {
       worker = createTransform();
       workers.add(worker);

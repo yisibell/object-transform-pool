@@ -1,6 +1,7 @@
 /* global AbortController */
 
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
@@ -200,6 +201,49 @@ test("reuses the same worker after it skips an input", { timeout: 2000 }, async 
   assert.equal(workersCreated, 1);
   assert.deepEqual(processed, [1, 2]);
   assert.deepEqual(received, [{ id: 2 }]);
+});
+
+test("replaces a worker that closes while idle", { timeout: 2000 }, async () => {
+  const workers = [];
+  const firstWorkerClosed = Promise.withResolvers();
+  const pool = createTransformPool(
+    () => {
+      const worker = new Transform({
+        objectMode: true,
+        transform(input, _encoding, callback) {
+          callback(null, input);
+        },
+      });
+      workers.push(worker);
+      return worker;
+    },
+    { concurrency: 1 },
+  );
+  const received = [];
+  const inputs = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const source = Readable.from(
+    (async function* () {
+      yield inputs[0];
+      await firstWorkerClosed.promise;
+      yield* inputs.slice(1);
+    })(),
+  );
+
+  await pipeline(source, pool, async (output) => {
+    for await (const item of output) {
+      received.push(item);
+      if (item.id === 1) {
+        const [worker] = workers;
+        const closed = once(worker, "close");
+        worker.destroy();
+        await closed;
+        firstWorkerClosed.resolve();
+      }
+    }
+  });
+
+  assert.deepEqual(received, inputs);
+  assert.equal(workers.length, 2);
 });
 
 test("rejects the pipeline when a worker emits an error directly", { timeout: 2000 }, async () => {
