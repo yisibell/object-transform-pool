@@ -1,4 +1,4 @@
-import type { Transform } from "node:stream";
+import { Transform } from "node:stream";
 import { transform } from "stream-transform";
 
 export interface TransformPoolOptions {
@@ -13,7 +13,8 @@ export interface TransformPoolOptions {
  * write and must emit it before the write callback completes. A second output
  * or a worker error fails the pipeline. Results are emitted in completion order.
  *
- * @param createTransform - Factory that returns a fresh object-mode Transform.
+ * @param createTransform - Factory that returns a fresh Node.js Transform with
+ *   both readable and writable object mode enabled. Invalid workers fail the pipeline.
  *   Workers must keep `emitClose` enabled and produce all output during writes.
  * @param options - Pool settings. The default concurrency is 10.
  * @returns An object-mode Transform that owns the workers and destroys them on close.
@@ -39,11 +40,19 @@ export function createTransformPool(
     }
     if (!worker) {
       worker = createTransform();
+      if (!(worker instanceof Transform)) {
+        throw new TypeError("createTransform must return a Node.js Transform");
+      }
       workers.add(worker);
       // Handle stream errors even when they arrive outside the write callback.
       worker.on("error", (error: Error) => {
         pool.destroy(error);
       });
+      if (!worker.readableObjectMode || !worker.writableObjectMode) {
+        throw new TypeError(
+          "createTransform must return a Transform with readable and writable object mode enabled",
+        );
+      }
     }
 
     const stream = worker;

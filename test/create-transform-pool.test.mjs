@@ -2,10 +2,35 @@
 
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { Readable, Transform } from "node:stream";
+import { Duplex, Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 import { createTransformPool } from "object-transform-pool";
+
+test("rejects a worker that is not a Node.js Transform", async () => {
+  const pool = createTransformPool(() => new Duplex({ objectMode: true }));
+
+  const sink = new Writable({ objectMode: true, write: assert.fail });
+  await assert.rejects(pipeline(Readable.from([{}]), pool, sink), {
+    name: "TypeError",
+    message: "createTransform must return a Node.js Transform",
+  });
+});
+
+test("rejects workers with object mode disabled on either side", async () => {
+  for (const options of [{ readableObjectMode: true }, { writableObjectMode: true }]) {
+    const worker = new Transform(options);
+    const pool = createTransformPool(() => worker);
+    const sink = new Writable({ objectMode: true, write: assert.fail });
+
+    await assert.rejects(pipeline(Readable.from([{}]), pool, sink), {
+      name: "TypeError",
+      message:
+        "createTransform must return a Transform with readable and writable object mode enabled",
+    });
+    assert.equal(worker.destroyed, true);
+  }
+});
 
 test("rejects the pipeline when a worker emits multiple objects for one input", async () => {
   const pool = createTransformPool(
