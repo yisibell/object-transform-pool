@@ -51,12 +51,13 @@ function printUploadResult({ success, error }) {
   const heading = styleText(success ? "cyan" : "red", `── ${title} ──`, { stream });
   logger.log(`\n${styleText("bold", heading, { stream })}`);
   const summary = {
-    Status: `${mode} ${status}`,
-    Destination: progress.destination,
     Region: config.region || "unknown",
+    Bucket: config.bucket || "unknown",
+    Destination: progress.destination,
     Concurrency: concurrency,
     "Files processed": progress.files,
     "Duration (s)": (Date.now() - startedAt) / 1000,
+    Status: `${mode} ${status}`,
   };
   const values = Object.values(summary).map((value) => {
     const color = typeof value === "number" ? "yellow" : "green";
