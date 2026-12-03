@@ -1,6 +1,10 @@
 # Changelog
 
 
+## v1.2.1
+
+[compare changes](https://github.com/yisibell/object-transform-pool/compare/v1.2.0...v1.2.1)
+
 ## v1.2.0
 
 [compare changes](https://github.com/yisibell/object-transform-pool/compare/v1.1.2...v1.2.0)
