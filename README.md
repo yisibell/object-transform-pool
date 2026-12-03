@@ -1,3 +1,14 @@
+
+<p align="center">
+  <a href="https://www.npmjs.org/package/object-transform-pool">
+    <img src="https://img.shields.io/npm/v/object-transform-pool.svg">
+  </a>
+  <a href="https://npmcharts.com/compare/object-transform-pool?minimal=true">
+    <img src="https://img.shields.io/npm/dm/object-transform-pool.svg">
+  </a>
+  <br>
+</p>
+
 # object-transform-pool
 
 Run Node.js object-mode transforms concurrently with a pool of reusable instances.
