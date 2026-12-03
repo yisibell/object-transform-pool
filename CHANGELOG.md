@@ -1,6 +1,22 @@
 # Changelog
 
 
+## v1.2.0
+
+[compare changes](https://github.com/yisibell/object-transform-pool/compare/v1.1.2...v1.2.0)
+
+### 🚀 Enhancements
+
+- Schedule queued inputs as soon as a worker is free ([ccc5c7f](https://github.com/yisibell/object-transform-pool/commit/ccc5c7f))
+
+### 📖 Documentation
+
+- Add npm badges to README ([bd0a423](https://github.com/yisibell/object-transform-pool/commit/bd0a423))
+
+### ❤️ Contributors
+
+- Wenqing <wenqing@kerrylan.com>
+
 ## v1.1.2
 
 [compare changes](https://github.com/yisibell/object-transform-pool/compare/v1.1.1...v1.1.2)
