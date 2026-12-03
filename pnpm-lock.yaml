@@ -7,10 +7,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      stream-transform:
-        specifier: ^3.6.0
-        version: 3.6.0
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -1912,9 +1908,6 @@ packages:
 
   stream-exhaust@1.0.2:
     resolution: {integrity: sha512-b/qaq/GlBK5xaq1yrK9/zFcyRSTNxmcZwFLGSTG0mXgZl/4Z6GgiyYOXOvY7N3eEvFRAG1bkDRz5EPGSvPYQlw==}
-
-  stream-transform@3.6.0:
-    resolution: {integrity: sha512-iDtH6HV1MOQ3Ipva+9g/kke1uVLubZlEbGCxbWWlI+Ak++sDRQRxmPZ1iXlmXdLK6kP5fIziUf79GBB7erbppQ==}
 
   streamx@2.28.1:
     resolution: {integrity: sha512-zEzXb0s5Cds7tqMH6rhZ05lcJydCWiQPEwiNngVqzsxCc962vLY4Uw+mW7od8kDH258k2Uz/JrOkdIAAhSh9VA==}
@@ -4111,8 +4104,6 @@ snapshots:
       - react-native-b4a
 
   stream-exhaust@1.0.2: {}
-
-  stream-transform@3.6.0: {}
 
   streamx@2.28.1:
     dependencies:

@@ -5,6 +5,19 @@ Run Node.js object-mode transforms concurrently with a pool of reusable instance
 Each worker handles one input at a time. The pool creates workers on demand,
 reuses them across inputs, and releases them when the pipeline ends.
 
+## Features
+
+- **Configurable concurrency.** When any worker finishes, its slot becomes
+  available for the next queued input. The default is 10 concurrent writes.
+- **Worker reuse.** Creates object-mode workers on demand and reuses idle
+  workers across inputs.
+- **Native Node.js streams.** Works with `pipeline()`, respects stream
+  backpressure, and has no runtime dependencies.
+- **Completion-order output.** Emits results as workers finish and lets workers
+  skip inputs by returning no output.
+- **Automatic cleanup.** Propagates worker errors and destroys workers after
+  completion, failure, or cancellation.
+
 ## Installation
 
 Requires Node.js 22 or later.

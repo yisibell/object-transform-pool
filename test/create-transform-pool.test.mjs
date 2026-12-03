@@ -5,7 +5,94 @@ import { once } from "node:events";
 import { Duplex, Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { createTransformPool } from "object-transform-pool";
+
+test("reuses A's worker for C while B is still running", { timeout: 2000 }, async () => {
+  const pending = new Map();
+  const assigned = new Map();
+  let peak = 0;
+  const pool = createTransformPool(
+    () =>
+      new Transform({
+        objectMode: true,
+        transform(id, _encoding, callback) {
+          assigned.set(id, this);
+          pending.set(id, () => {
+            pending.delete(id);
+            callback(null, { id });
+          });
+          peak = Math.max(peak, pending.size);
+        },
+      }),
+    { concurrency: 2 },
+  );
+  const received = [];
+  const done = pipeline(pool, async (output) => {
+    for await (const { id } of output) received.push(id);
+  });
+  pool.write("A");
+  pool.write("B");
+  pool.end("C");
+  try {
+    assert.deepEqual([...pending.keys()], ["A", "B"]);
+    pending.get("A")();
+    await setImmediate();
+    assert.deepEqual([...pending.keys()], ["B", "C"]);
+    assert.equal(assigned.get("C"), assigned.get("A"));
+    assert.equal(peak, 2);
+    pending.get("C")();
+    pending.get("B")();
+    await done;
+    assert.deepEqual(received, ["A", "C", "B"]);
+  } finally {
+    pool.destroy();
+    await done.catch(() => {});
+  }
+});
+
+test(
+  "pauses and resumes scheduling when the downstream buffer fills",
+  { timeout: 2000 },
+  async () => {
+    let started = 0;
+    const pool = createTransformPool(
+      () =>
+        new Transform({
+          objectMode: true,
+          transform(item, _encoding, callback) {
+            started++;
+            callback(null, item);
+          },
+        }),
+      { concurrency: 2 },
+    );
+    const inputs = Array.from({ length: pool.readableHighWaterMark + 100 }, (_, id) => ({ id }));
+    const received = [];
+    const firstWrite = Promise.withResolvers();
+    const done = pipeline(
+      Readable.from(inputs),
+      pool,
+      new Writable({
+        objectMode: true,
+        highWaterMark: 1,
+        write(item, _encoding, callback) {
+          received.push(item);
+          if (received.length === 1) firstWrite.resolve(callback);
+          else callback();
+        },
+      }),
+    );
+
+    const resume = await firstWrite.promise;
+    await setImmediate();
+    const startedWhilePaused = started;
+    resume();
+    await done;
+    assert.ok(startedWhilePaused < inputs.length);
+    assert.deepEqual(received, inputs);
+  },
+);
 
 test("rejects a worker that is not a Node.js Transform", async () => {
   const pool = createTransformPool(() => new Duplex({ objectMode: true }));
